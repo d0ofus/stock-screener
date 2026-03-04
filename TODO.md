@@ -1,1 +1,2 @@
 - Add alerts puller from TV + multi-chart viewer
+- Remove docker if possible
