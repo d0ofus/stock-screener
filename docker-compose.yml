@@ -1,0 +1,82 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: stock_scanner
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+  api:
+    build:
+      context: ./backend
+    environment:
+      ENV: dev
+      SECRET_KEY: ${SECRET_KEY}
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/stock_scanner
+      REDIS_URL: redis://redis:6379/0
+      CORS_ORIGINS: ${CORS_ORIGINS}
+      SINGLE_USER_MODE: ${SINGLE_USER_MODE}
+      SINGLE_USER_EMAIL: ${SINGLE_USER_EMAIL}
+      SINGLE_USER_PASSWORD: ${SINGLE_USER_PASSWORD}
+      DEFAULT_TIMEZONE: ${DEFAULT_TIMEZONE}
+      SCAN_CACHE_SECONDS: ${SCAN_CACHE_SECONDS}
+      SCAN_TIME_BUCKET_SECONDS: ${SCAN_TIME_BUCKET_SECONDS}
+      SCAN_PAGE_SIZE: ${SCAN_PAGE_SIZE}
+      SCAN_MAX_ROWS: ${SCAN_MAX_ROWS}
+      SCAN_CONCURRENCY: ${SCAN_CONCURRENCY}
+    ports:
+      - "8000:8000"
+    depends_on:
+      - postgres
+      - redis
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    volumes:
+      - ./backend:/app
+
+  worker:
+    build:
+      context: ./backend
+    environment:
+      ENV: dev
+      SECRET_KEY: ${SECRET_KEY}
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/stock_scanner
+      REDIS_URL: redis://redis:6379/0
+      SCAN_CACHE_SECONDS: ${SCAN_CACHE_SECONDS}
+      SCAN_PAGE_SIZE: ${SCAN_PAGE_SIZE}
+      SCAN_MAX_ROWS: ${SCAN_MAX_ROWS}
+      SCAN_CONCURRENCY: ${SCAN_CONCURRENCY}
+    depends_on:
+      - postgres
+      - redis
+      - api
+    command: dramatiq app.tasks --processes 1 --threads 8
+    volumes:
+      - ./backend:/app
+
+  frontend:
+    build:
+      context: ./frontend
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+    command: npm run dev -- --hostname 0.0.0.0 --port 3000
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+
+volumes:
+  postgres_data:
+
