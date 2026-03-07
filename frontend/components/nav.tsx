@@ -2,24 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
-
-import { clearToken, getToken } from "@/lib/api";
 
 const links = [
   { href: "/", label: "Dashboard" },
   { href: "/presets", label: "Preset Builder" },
   { href: "/watchlists", label: "Watchlists" },
+  { href: "/tradingview", label: "TradingView Sync" },
   { href: "/grid", label: "Chart Grid" }
 ];
 
 export function NavBar() {
   const pathname = usePathname();
-  const [hasToken, setHasToken] = useState(false);
-
-  useEffect(() => {
-    setHasToken(!!getToken());
-  }, [pathname]);
 
   return (
     <header className="nav-shell">
@@ -34,23 +27,7 @@ export function NavBar() {
           </Link>
         ))}
       </nav>
-      <div className="nav-right">
-        {!hasToken ? (
-          <Link className="btn ghost" href="/auth">
-            Login
-          </Link>
-        ) : (
-          <button
-            className="btn ghost"
-            onClick={() => {
-              clearToken();
-              window.location.href = "/auth";
-            }}
-          >
-            Logout
-          </button>
-        )}
-      </div>
+      <div className="nav-right" />
     </header>
   );
 }

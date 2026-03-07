@@ -84,3 +84,72 @@ export interface MetaFields {
   default_columns: string[];
   universes: { id: string; label: string; include_etfs: boolean }[];
 }
+
+export interface TradingViewWatchlistSource {
+  id: number;
+  source_type: string;
+  name: string;
+  is_enabled: boolean;
+  config_json: {
+    url?: string;
+    target_watchlist_name?: string;
+    [key: string]: unknown;
+  };
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TradingViewAlertEmailConfig {
+  id: number | null;
+  source_type: string;
+  name: string;
+  is_enabled: boolean;
+  provider_type: "webhook" | "provider_api" | "imap";
+  sender_allowlist: string[];
+  subject_contains: string;
+  polling_enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TradingViewSyncJob {
+  id: number;
+  source_id: number | null;
+  sync_type: string;
+  status: string;
+  filename: string | null;
+  items_total: number;
+  items_imported: number;
+  items_updated: number;
+  items_skipped: number;
+  items_duplicated: number;
+  items_failed: number;
+  error_message: string | null;
+  details_json: Record<string, unknown> | null;
+  started_at: string | null;
+  finished_at: string | null;
+  created_at: string;
+}
+
+export interface TradingViewAlertEvent {
+  id: number;
+  source: string;
+  source_id: number | null;
+  event_hash: string;
+  symbol: string | null;
+  message: string | null;
+  event_time: string | null;
+  sender: string | null;
+  subject: string | null;
+  content_type: string | null;
+  sync_job_id: number | null;
+  received_at: string;
+  created_at: string;
+}
+
+export interface TradingViewAlertEventsPage {
+  total: number;
+  limit: number;
+  offset: number;
+  rows: TradingViewAlertEvent[];
+}

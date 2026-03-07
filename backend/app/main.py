@@ -5,7 +5,7 @@ from sqlalchemy import select
 from app.config import get_settings
 from app.db import SessionLocal, init_db
 from app.models import User
-from app.routers import alerts, auth, export, meta, notes, presets, scans, watchlists
+from app.routers import alerts, auth, export, meta, notes, presets, scans, tradingview, watchlists
 from app.security import hash_password
 from app.services.seeds import seed_default_presets
 
@@ -15,6 +15,7 @@ app = FastAPI(title=settings.app_name, version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
+    allow_origin_regex=getattr(settings, "cors_origin_regex", None),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -28,6 +29,7 @@ app.include_router(export.router)
 app.include_router(notes.router)
 app.include_router(alerts.router)
 app.include_router(meta.router)
+app.include_router(tradingview.router)
 
 
 @app.get("/health")

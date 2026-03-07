@@ -2,56 +2,63 @@
 
 Full-stack scanner for US swing trading from Melbourne, using `tradingview-screener` + FastAPI + Next.js.
 
-## What this includes
+## Is Docker required?
 
-- Preset Builder with:
-  - searchable TradingView field picker
-  - operator validation by field
-  - top-level + nested `ALL/ANY` groups
-  - column selection, sorting, local post-filters
-- Fast scan pipeline:
-  - background jobs with Dramatiq + Redis
-  - cache keying by preset hash + time bucket
-  - progress events over SSE
-  - paged result API
-- Results workflow:
-  - table + row selection
-  - right-side TradingView chart panel
-  - derived metrics (`ADR%`, `RVOL`, `gap%`, `% from MAs`, `52w position`)
-- Batch scanning:
-  - union unique tickers
-  - intersection by min hits
-  - CSV export + clipboard payload
-  - save union into watchlists
-- Multi-chart grid page:
-  - 2x2 / 3x3 / 4x4
-  - load from scan results, watchlist, or query-string tickers
-- Extras:
-  - timezone/session status (`Australia/Melbourne` and `US/Eastern`)
-  - watchlists
-  - ticker notes API
-  - simple alerts API
-  - sample seeded presets
+No. Docker is not required for development or deployment.
 
-## Stack
+What is required:
+- Postgres
+- Redis
+- Backend API (`uvicorn`)
+- Worker (`dramatiq`)
+- Frontend (`next`)
 
-- Backend: Python 3.12, FastAPI, SQLAlchemy async, Postgres, Redis, Dramatiq, `tradingview-screener`, Polars
-- Frontend: Next.js (App Router), TypeScript, TanStack Query, TanStack Table
-- Infra: Docker Compose
+Docker previously bundled these services, but this repo now runs locally without Docker defaults.
 
-## Quick start
+## Local setup (single command)
 
-1. Copy env:
-   - `cp .env.example .env` (or create manually on Windows)
-2. Start all services:
-   - `docker compose up --build`
-3. Open:
-   - Frontend: `http://localhost:3000`
-   - API docs: `http://localhost:8000/docs`
+1. Install prerequisites
+- Python 3.12+
+- Node 20+
+- PostgreSQL 16+ (or any recent version)
+- Redis 7+ (or any recent version)
 
-Default single-user mode (from `.env.example`):
-- email: `trader@example.com`
-- password: `password123`
+2. Start Postgres and Redis locally
+- Create a database named `stock_scanner`.
+- Keep defaults from `.env.example` unless your local credentials/ports differ.
+
+3. From repo root, run:
+```powershell
+npm install
+npm run dev
+```
+
+What `npm run dev` does:
+- copies `.env.example` to `.env` if missing
+- creates `backend/.venv` if missing
+- installs backend Python deps (first run)
+- installs frontend Node deps (if `frontend/node_modules` is missing)
+- attempts to start local Postgres/Redis Windows services if present
+- verifies Postgres (`:5432`) and Redis (`:6379`) are listening before launch
+- starts API (`:8000`), worker, and frontend (`:3000`) together
+
+4. Open UI
+- Frontend: `http://localhost:3000`
+- API docs: `http://localhost:8000/docs`
+
+Authentication is optional in this app. By default, API routes fall back to a single local user when no token is provided.
+
+## Deploying for production
+
+Use the concrete production guide in `DEPLOYMENT.md`.
+
+Recommended stack:
+- frontend: Vercel Hobby
+- backend API + worker: Oracle Cloud Always Free VM
+- Postgres: Neon
+- Redis: Upstash
+
+This backend is not a fit for Vercel Functions as-is because it requires long-running worker processes.
 
 ## Repo structure
 
@@ -65,34 +72,39 @@ Default single-user mode (from `.env.example`):
 - `frontend/app/results/[scanId]/page.tsx`: results + chart panel
 - `frontend/app/grid/page.tsx`: multi-chart grid
 - `frontend/app/watchlists/page.tsx`: watchlists
+- `frontend/app/tradingview/page.tsx`: TradingView Sync
 
-## Key API endpoints
+## TradingView Sync
 
-- Auth: `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`
-- Presets: `GET/POST /presets`, `GET/PUT/DELETE /presets/{id}`
-- Scans:
-  - `POST /scans/run`
-  - `POST /scans/batch`
-  - `GET /scans/{scan_id}/results?cursor=...`
-  - `GET /scans/{scan_id}/events`
-- Watchlists: `GET/POST /watchlists`, `POST /watchlists/{id}/items`
-- Export: `POST /export`
-- Notes: `GET/POST/PUT/DELETE /notes`
-- Alerts: `GET/POST/PUT/DELETE /alerts`
+The TradingView Sync page automates public watchlist imports and TradingView alert-email ingestion without TradingView login.
 
-## Tests
+- Public watchlist sync:
+  - Configure one or more public TradingView watchlist URLs.
+  - Set a target in-app watchlist name per source.
+  - Run `Sync Now` for a single source or `Sync All Now` for all enabled sources.
+  - Symbols are normalized and deduplicated per sync.
+- Alert email ingestion:
+  - Primary mode is webhook ingestion (`POST /tradingview/ingest/alert-email`).
+  - Configure sender/subject filters to skip unrelated mail.
+  - Raw payload is stored for auditability.
+  - Events are deduped using a stable content hash.
+- Sync visibility:
+  - Recent sync jobs include status and imported/skipped/failed counters.
+  - Imported alert events support filtering and sorting by event/import times.
+- Multi-chart:
+  - TradingView embedded chart widgets are shown for recent imported symbols.
 
-Backend tests included for:
-- preset serialization/hash stability and required result shape fields
-- union/intersection behavior
-- cache round-trip behavior
+### Recommended Email Setup
 
-Run:
-- `cd backend && pytest`
+- Use a dedicated inbox or inbound provider endpoint for TradingView alerts only.
+- Forward/provider should POST parsed email payload JSON to:
+  - `POST /tradingview/ingest/alert-email`
+- Keep source filters strict (`sender_allowlist`, `subject_contains`) for clean ingestion.
 
-## Tradeoffs made
+### Config Notes
 
-- OR-heavy/nested filter groups are supported in the UI and locally, while server-side pushdown is used only when safely translatable to TradingView query primitives.
-- Result streaming focuses on progressive preview + scan progress via SSE; full result set is persisted once completed.
-- Alerts are CRUD-ready but delivery is in-app groundwork only (email/webhook not added yet).
+- `ENABLE_TRADINGVIEW_SYNC=true` enables the feature routes.
+- `TRADINGVIEW_WATCHLIST_SYNC_INTERVAL_MINUTES=30` reserved for worker scheduling.
+- `TRADINGVIEW_ALERT_EMAIL_POLL_INTERVAL_MINUTES=1` reserved for polling mode (not implemented in v1).
 
+This implementation intentionally avoids TradingView account login, credential storage, and browser automation.

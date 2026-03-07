@@ -1,6 +1,16 @@
-import { MetaFields, Preset, ScanResultsPage, ScanRun, Watchlist } from "@/lib/types";
+import {
+  MetaFields,
+  Preset,
+  ScanResultsPage,
+  ScanRun,
+  TradingViewAlertEmailConfig,
+  TradingViewAlertEventsPage,
+  TradingViewSyncJob,
+  TradingViewWatchlistSource,
+  Watchlist
+} from "@/lib/types";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;
@@ -15,6 +25,22 @@ export function clearToken(): void {
   localStorage.removeItem("scanner_token");
 }
 
+async function parseError(response: Response): Promise<string> {
+  const body = await response.text();
+  if (!body) return `Request failed: ${response.status}`;
+
+  try {
+    const parsed = JSON.parse(body) as { detail?: unknown };
+    if (typeof parsed.detail === "string") return parsed.detail;
+    if (Array.isArray(parsed.detail)) {
+      return parsed.detail.map((item) => (typeof item === "string" ? item : JSON.stringify(item))).join("; ");
+    }
+  } catch {
+    // Fall through to raw body when response is not JSON.
+  }
+  return body;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const token = getToken();
   const headers = new Headers(init?.headers ?? {});
@@ -23,8 +49,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   const response = await fetch(`${API_URL}${path}`, { ...init, headers, cache: "no-store" });
   if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || `Request failed: ${response.status}`);
+    throw new Error(await parseError(response));
   }
   return response.json() as Promise<T>;
 }
@@ -106,6 +131,82 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload)
     });
+  },
+  listTradingViewWatchlistSources() {
+    return request<TradingViewWatchlistSource[]>("/tradingview/watchlist-sources");
+  },
+  createTradingViewWatchlistSource(payload: {
+    name: string;
+    url: string;
+    target_watchlist_name: string;
+    is_enabled: boolean;
+  }) {
+    return request<TradingViewWatchlistSource>("/tradingview/watchlist-sources", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+  },
+  updateTradingViewWatchlistSource(
+    sourceId: number,
+    payload: Partial<{ name: string; url: string; target_watchlist_name: string; is_enabled: boolean }>
+  ) {
+    return request<TradingViewWatchlistSource>(`/tradingview/watchlist-sources/${sourceId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload)
+    });
+  },
+  deleteTradingViewWatchlistSource(sourceId: number) {
+    return request<{ ok: boolean }>(`/tradingview/watchlist-sources/${sourceId}`, { method: "DELETE" });
+  },
+  syncAllTradingViewWatchlists() {
+    return request<{ results: Array<Record<string, unknown>>; count: number }>("/tradingview/sync/watchlists", {
+      method: "POST"
+    });
+  },
+  syncTradingViewWatchlistSource(sourceId: number) {
+    return request<Record<string, unknown>>(`/tradingview/sync/watchlists/${sourceId}`, { method: "POST" });
+  },
+  getTradingViewAlertEmailConfig() {
+    return request<TradingViewAlertEmailConfig>("/tradingview/alert-email-config");
+  },
+  upsertTradingViewAlertEmailConfig(payload: {
+    provider_type: "webhook" | "provider_api" | "imap";
+    name: string;
+    is_enabled: boolean;
+    sender_allowlist: string[];
+    subject_contains: string;
+    polling_enabled: boolean;
+  }) {
+    return request<TradingViewAlertEmailConfig>("/tradingview/alert-email-config", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+  },
+  listTradingViewSyncJobs(limit = 50, offset = 0) {
+    return request<TradingViewSyncJob[]>(`/tradingview/sync-jobs?limit=${limit}&offset=${offset}`);
+  },
+  listTradingViewAlertEvents(params: {
+    limit?: number;
+    offset?: number;
+    symbol?: string;
+    search?: string;
+    source?: string;
+    date_from?: string;
+    date_to?: string;
+    sort_by?: string;
+    sort_order?: string;
+  }) {
+    const search = new URLSearchParams();
+    if (params.limit !== undefined) search.set("limit", String(params.limit));
+    if (params.offset !== undefined) search.set("offset", String(params.offset));
+    if (params.symbol) search.set("symbol", params.symbol);
+    if (params.search) search.set("search", params.search);
+    if (params.source) search.set("source", params.source);
+    if (params.date_from) search.set("date_from", params.date_from);
+    if (params.date_to) search.set("date_to", params.date_to);
+    if (params.sort_by) search.set("sort_by", params.sort_by);
+    if (params.sort_order) search.set("sort_order", params.sort_order);
+    return request<TradingViewAlertEventsPage>(`/tradingview/alert-events?${search.toString()}`);
   }
 };
 

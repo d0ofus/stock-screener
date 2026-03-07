@@ -231,4 +231,102 @@ class ExportResponse(BaseModel):
     clipboard_text: str
 
 
+class TradingViewWatchlistSourceCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    url: str = Field(min_length=1, max_length=2048)
+    target_watchlist_name: str = Field(min_length=1, max_length=128)
+    is_enabled: bool = True
+
+
+class TradingViewWatchlistSourceUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    url: str | None = Field(default=None, min_length=1, max_length=2048)
+    target_watchlist_name: str | None = Field(default=None, min_length=1, max_length=128)
+    is_enabled: bool | None = None
+
+
+class TradingViewWatchlistSourceOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    source_type: str
+    name: str
+    is_enabled: bool
+    config_json: dict
+    created_at: datetime
+    updated_at: datetime
+
+
+class TradingViewAlertEmailConfigIn(BaseModel):
+    provider_type: Literal["webhook", "provider_api", "imap"] = "webhook"
+    name: str = Field(min_length=1, max_length=255)
+    is_enabled: bool = True
+    sender_allowlist: list[str] = Field(default_factory=list)
+    subject_contains: str = ""
+    polling_enabled: bool = False
+
+
+class TradingViewAlertEmailConfigOut(BaseModel):
+    id: int | None
+    source_type: str
+    name: str
+    is_enabled: bool
+    provider_type: Literal["webhook", "provider_api", "imap"]
+    sender_allowlist: list[str]
+    subject_contains: str
+    polling_enabled: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class TradingViewIngestEmailRequest(BaseModel):
+    payload: dict
+
+
+class TradingViewSyncJobOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    source_id: int | None
+    sync_type: str
+    status: str
+    filename: str | None
+    items_total: int
+    items_imported: int
+    items_updated: int
+    items_skipped: int
+    items_duplicated: int
+    items_failed: int
+    error_message: str | None
+    details_json: dict | None
+    started_at: datetime | None
+    finished_at: datetime | None
+    created_at: datetime
+
+
+class TradingViewAlertEventOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    source: str
+    source_id: int | None
+    event_hash: str
+    symbol: str | None
+    message: str | None
+    event_time: datetime | None
+    sender: str | None
+    subject: str | None
+    content_type: str | None
+    sync_job_id: int | None
+    received_at: datetime
+    created_at: datetime
+
+
+class TradingViewAlertEventsPage(BaseModel):
+    total: int
+    limit: int
+    offset: int
+    rows: list[TradingViewAlertEventOut] = Field(default_factory=list)
+
+
 FilterGroup.model_rebuild()
