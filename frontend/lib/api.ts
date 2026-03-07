@@ -49,6 +49,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   const response = await fetch(`${API_URL}${path}`, { ...init, headers, cache: "no-store" });
   if (!response.ok) {
+    if (response.status === 404 && path.startsWith("/tradingview")) {
+      throw new Error(
+        "TradingView Sync API was not found on the backend. Deploy the latest backend and verify NEXT_PUBLIC_API_URL points to it."
+      );
+    }
     throw new Error(await parseError(response));
   }
   return response.json() as Promise<T>;

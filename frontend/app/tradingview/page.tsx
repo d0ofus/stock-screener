@@ -125,6 +125,10 @@ export default function TradingViewSyncPage() {
             Target App Watchlist
             <input value={targetWatchlistName} onChange={(event) => setTargetWatchlistName(event.target.value)} />
           </label>
+          <p className="muted">
+            This is the watchlist name inside this app that will be created/updated with imported symbols from the
+            public TradingView URL.
+          </p>
           <div className="row">
             <button className="btn primary" onClick={() => createSourceMutation.mutate()} disabled={createSourceMutation.isPending}>
               {createSourceMutation.isPending ? "Saving..." : "Add Source"}
